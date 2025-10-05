@@ -1,0 +1,95 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Microservices Demo with AWS SAM (Frontend + Go + Node.js + Python)
+
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 128
+
+Resources:
+
+  # ---------------------
+  # Product Service (Go)
+  # ---------------------
+  ProductServiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: product-service
+      CodeUri: product-service/
+      Handler: main       # for Go, handler should be binary name after build
+      Runtime: go1.x
+      Architectures:
+        - x86_64
+      Events:
+        ProductApi:
+          Type: Api
+          Properties:
+            Path: /products
+            Method: any
+
+  # ---------------------
+  # Order Service (Node.js)
+  # ---------------------
+  OrderServiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: order-service
+      CodeUri: order-service/
+      Handler: app.lambda_handler   # change to index.handler if using index.js
+      Runtime: nodejs18.x
+      Architectures:
+        - x86_64
+      Environment:
+        Variables:
+          PRODUCT_API_URL: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/products"
+          NOTIFY_API_URL: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/notify"
+      Events:
+        OrderApi:
+          Type: Api
+          Properties:
+            Path: /orders
+            Method: any
+
+  # ---------------------
+  # Notification Service (Python)
+  # ---------------------
+  NotificationServiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: notification-service
+      CodeUri: notification-service/
+      Handler: app.lambda_handler
+      Runtime: python3.12
+      Architectures:
+        - x86_64
+      Events:
+        NotifyApi:
+          Type: Api
+          Properties:
+            Path: /notify
+            Method: any
+
+  # ---------------------
+  # Frontend (Node.js)
+  # ---------------------
+  Frontend:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: frontend
+      CodeUri: frontend/
+      Handler: app.lambda_handler   # update if using index.js -> index.handler
+      Runtime: nodejs18.x
+      Architectures:
+        - x86_64
+      Events:
+        FrontendApi:
+          Type: Api
+          Properties:
+            Path: /
+            Method: any
+
+Outputs:
+  ApiUrl:
+    Description: "Base API Gateway URL"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"

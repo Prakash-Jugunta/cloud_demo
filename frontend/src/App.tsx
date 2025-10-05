@@ -3,7 +3,7 @@ import { useState } from "react";
 // --- CSS Styles using a JavaScript object (CSS-in-JS) ---
 const styles = {
   appContainer: {
-    backgroundColor: '#282c34', // Dark background for the main container
+    backgroundColor: '#282c34',
     minHeight: '100vh',
     display: 'flex' as React.CSSProperties['display'],
     flexDirection: 'column' as React.CSSProperties['flexDirection'],
@@ -16,18 +16,25 @@ const styles = {
   header: {
     fontSize: '2.5rem',
     marginBottom: '30px',
-    borderBottom: '3px solid #61dafb', // React's signature blue for an accent
+    borderBottom: '3px solid #61dafb',
     paddingBottom: '15px',
   },
   buttonContainer: {
     display: 'flex' as React.CSSProperties['display'],
-    flexWrap: 'wrap' as React.CSSProperties['flexWrap'], // Ensures buttons stack on smaller screens
-    gap: '15px', // Creates space between buttons
+    flexWrap: 'wrap' as React.CSSProperties['flexWrap'],
+    gap: '15px',
     justifyContent: 'center' as React.CSSProperties['justifyContent'],
     marginBottom: '30px',
   },
+  inputBox: {
+    padding: '12px',
+    fontSize: '1rem',
+    borderRadius: '8px',
+    border: '1px solid #ccc',
+    marginRight: '10px',
+    width: '250px',
+  },
   button: {
-    // Base styles for a modern button look
     padding: '12px 24px',
     fontSize: '1rem',
     fontWeight: 'bold',
@@ -38,52 +45,48 @@ const styles = {
     transition: 'transform 0.2s ease, box-shadow 0.2s ease',
     boxShadow: '0 4px 10px rgba(0, 0, 0, 0.2)',
   },
-  // Individual button colors for better user experience
   getProductsButton: {
-    backgroundColor: '#007bff', // A distinct blue
+    backgroundColor: '#007bff',
   },
   addUserButton: {
-    backgroundColor: '#28a745', // A friendly green
+    backgroundColor: '#28a745',
   },
   placeOrderButton: {
-    backgroundColor: '#dc3545', // A noticeable red
+    backgroundColor: '#dc3545',
   },
   outputArea: {
-    backgroundColor: '#1e1e1e', // A darker background for the output console
+    backgroundColor: '#1e1e1e',
     padding: '20px',
     borderRadius: '8px',
     width: '90%',
     maxWidth: '800px',
     textAlign: 'start' as React.CSSProperties['textAlign'],
-    whiteSpace: 'pre-wrap' as React.CSSProperties['whiteSpace'], // Allows text to wrap
+    whiteSpace: 'pre-wrap' as React.CSSProperties['whiteSpace'],
     wordWrap: 'break-word' as React.CSSProperties['wordWrap'],
     fontFamily: 'Consolas, Monaco, "Courier New", monospace',
-    color: '#d4d4d4', // Light grey text for readability
+    color: '#d4d4d4',
     border: '1px solid #444',
     boxShadow: 'inset 0 0 10px rgba(0, 0, 0, 0.5)',
   },
 };
 
 function App() {
-  // Set a more user-friendly initial message
   const [output, setOutput] = useState("Click a button to see the API response here... 💡");
+  const [productName, setProductName] = useState("");
 
   const getProducts = async () => {
     try {
-      const res = await fetch("http://localhost:5002/products");
+      const res = await fetch("http://localhost:3000/products");
       const data = await res.json();
       setOutput(JSON.stringify(data, null, 2));
     } catch (err) {
-      setOutput(
-        "❌ Error fetching products: " +
-          (err instanceof Error ? err.message : String(err))
-      );
+      setOutput("❌ Error fetching products: " + (err instanceof Error ? err.message : String(err)));
     }
   };
 
   const addUser = async () => {
     try {
-      const res = await fetch("http://localhost:5001/users", {
+      const res = await fetch("http://localhost:3000/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: "Bob" }),
@@ -91,27 +94,42 @@ function App() {
       const data = await res.json();
       setOutput(JSON.stringify(data, null, 2));
     } catch (err) {
-      setOutput(
-        "❌ Error adding user: " +
-          (err instanceof Error ? err.message : String(err))
-      );
+      setOutput("❌ Error adding user: " + (err instanceof Error ? err.message : String(err)));
     }
   };
 
   const placeOrder = async () => {
+    if (!productName.trim()) {
+      setOutput("⚠️ Please enter a product name before placing an order.");
+      return;
+    }
+
     try {
-      const res = await fetch("http://localhost:5003/orders", {
+      // Step 1: Check product availability
+      const res = await fetch("http://localhost:3000/products");
+      const products = await res.json();
+
+      const found = products.find((p: any) => p.name.toLowerCase() === productName.toLowerCase());
+
+      if (!found) {
+        setOutput(`❌ Product "${productName}" not found in catalog.`);
+        return;
+      }
+
+      // Step 2: Place order
+      const orderRes = await fetch("http://localhost:3000/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ product: "Laptop", user: 1 }),
+        body: JSON.stringify({ product: productName, user: 1 }),
       });
-      const data = await res.json();
-      setOutput(JSON.stringify(data, null, 2));
+
+      const orderData = await orderRes.json();
+
+      // Step 3: Show result
+      setOutput(JSON.stringify(orderData, null, 2));
+
     } catch (err) {
-      setOutput(
-        "❌ Error placing order: " +
-          (err instanceof Error ? err.message : String(err))
-      );
+      setOutput("❌ Error placing order: " + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -120,22 +138,24 @@ function App() {
       <h1 style={styles.header}>Microservices Demo</h1>
 
       <div style={styles.buttonContainer}>
-        <button
-          style={{ ...styles.button, ...styles.getProductsButton }}
-          onClick={getProducts}
-        >
+        <button style={{ ...styles.button, ...styles.getProductsButton }} onClick={getProducts}>
           Get Products
         </button>
-        <button
-          style={{ ...styles.button, ...styles.addUserButton }}
-          onClick={addUser}
-        >
+        <button style={{ ...styles.button, ...styles.addUserButton }} onClick={addUser}>
           Add User
         </button>
-        <button
-          style={{ ...styles.button, ...styles.placeOrderButton }}
-          onClick={placeOrder}
-        >
+      </div>
+
+      {/* Input + Place Order */}
+      <div style={styles.buttonContainer}>
+        <input
+          style={styles.inputBox}
+          type="text"
+          placeholder="Enter product name"
+          value={productName}
+          onChange={(e) => setProductName(e.target.value)}
+        />
+        <button style={{ ...styles.button, ...styles.placeOrderButton }} onClick={placeOrder}>
           Place Order
         </button>
       </div>

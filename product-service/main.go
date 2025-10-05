@@ -1,41 +1,57 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
-	"log"
-	"net/http"
+
+	"github.com/aws/aws-lambda-go/events"
+	"github.com/aws/aws-lambda-go/lambda"
 )
 
 type Product struct {
-	ID   int    `json:"id"`
 	Name string `json:"name"`
 }
 
-var products = []Product{
-	{ID: 1, Name: "Laptop"},
-	{ID: 2, Name: "Phone"},
-	{ID: 3, Name: "Headphones"},
-	{ID : 4, Name: "Something"},
-}
+var products = []string{"apple", "banana", "laptop"}
 
-func getProducts(w http.ResponseWriter, r *http.Request) {
-	// ✅ Add CORS headers
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-
-	// ✅ Handle preflight (OPTIONS request)
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
+func handler(ctx context.Context, request events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
+	// Handle CORS preflight (OPTIONS request)
+	if request.HTTPMethod == "OPTIONS" {
+		return events.APIGatewayProxyResponse{
+			StatusCode: 200,
+			Headers: map[string]string{
+				"Access-Control-Allow-Origin":  "*",
+				"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+				"Access-Control-Allow-Headers": "Content-Type",
+			},
+			Body: "",
+		}, nil
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(products)
+	var prod Product
+	_ = json.Unmarshal([]byte(request.Body), &prod)
+
+	for _, p := range products {
+		if p == prod.Name {
+			return events.APIGatewayProxyResponse{
+				StatusCode: 200,
+				Headers: map[string]string{
+					"Access-Control-Allow-Origin": "*", // ✅ Allow CORS
+				},
+				Body: `{"available": true}`,
+			}, nil
+		}
+	}
+
+	return events.APIGatewayProxyResponse{
+		StatusCode: 404,
+		Headers: map[string]string{
+			"Access-Control-Allow-Origin": "*", // ✅ Allow CORS
+		},
+		Body: `{"available": false}`,
+	}, nil
 }
 
 func main() {
-	http.HandleFunc("/products", getProducts)
-	log.Println("✅ Product Service running on port 5002")
-	log.Fatal(http.ListenAndServe(":5002", nil))
+	lambda.Start(handler)
 }
